@@ -6,16 +6,25 @@
     "node": ">=24"
   },
   "workspaces": [
+    "apps/web",
     "packages/*",
+    "services/*",
     "spikes/*"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node --test \"packages/*/src/**/*.test.ts\" \"spikes/*/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json && npm run typecheck -w @playerplus/web",
+    "test": "node --test \"packages/*/src/**/*.test.ts\" \"services/*/src/**/*.test.ts\" \"spikes/*/*.test.ts\"",
     "check": "npm run typecheck && npm test",
     "spike:alignment": "node spikes/alignment/run.ts",
     "spike:switching:media": "sh spikes/switching/make-media.sh",
-    "spike:switching": "node spikes/switching/run.ts"
+    "spike:switching": "node spikes/switching/run.ts",
+    "env:up": "docker compose -f infra/docker-compose.yml up -d --wait",
+    "env:down": "docker compose -f infra/docker-compose.yml down",
+    "web": "npm run dev -w @playerplus/web",
+    "api": "npm start -w @playerplus/api",
+    "api:dev": "npm run dev -w @playerplus/api",
+    "mobile": "npm start --prefix apps/mobile",
+    "web:build": "npm run build -w @playerplus/web"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
