@@ -61,7 +61,7 @@ The server follows the docs' component diagram. One deployable API (a modular mo
 | Data | PostgreSQL | Range types and exclusion constraints suit interval data |
 | Media storage | Private object storage; originals, proxies and stream segments in separate prefixes | No public URLs anywhere |
 | Jobs and events | Job queue plus a transactional outbox | Every job and outbound effect carries an idempotency key |
-| Media workers | FFmpeg-based: probe, proxy, transcode to segmented streams, audio fingerprint alignment, thumbnails | Indexing workers added in Milestone 7 |
+| Media workers | FFmpeg-based: probe, proxy, transcode to half-second-segment streams, waveform cross-correlation alignment, thumbnails | Indexing workers added in Milestone 7 |
 | Delivery | HLS. A playlist service builds per-viewer playlists and short-lived signed segment URLs behind a CDN | The official program is served by a path that has no dependency on any of the new services |
 
 ### Five design decisions that carry most of the requirements
@@ -71,6 +71,7 @@ The server follows the docs' component diagram. One deployable API (a modular mo
 2. **One availability resolver.** A single function answers "which intervals of which sources may this viewer use for this purpose right now?" It combines human approval, production clearance, alignment status, permitted use (live, replay, Director only), withdrawals, ticket and replay window. The Director queue, thumbnails, previews, transitions, playlists, coverage strips and saved cuts all call it and nothing else reads media references directly. This is how A05, A12 and A16 are guaranteed rather than hoped for.
 
 3. **Outputs are playlists, not renders.** A Director feed, an edition and a private replay are each an edit list that the playlist service turns into a stream from per-source segments, with program audio as a separate continuous rendition. Nothing is rendered per viewer. Withdrawal becomes: revoke in the resolver, regenerate playlists, purge the CDN, let short-lived URLs expire.
+   - Interactive camera choice is the exception. Spike A measured a boundary switch at 1.1 to 1.5 s, over the one-second target, so the replay chooser uses a client-side player: programme audio as the master clock, the visible cameras playing as low-resolution previews, an instant switch to the enlarged preview, and full quality at the next boundary. Playing back a saved replay still uses a server-built playlist.
    - Consequence: live cuts land on segment boundaries. With one-second aligned segments that is acceptable for a private live test. Frame-accurate cuts and dissolves in recorded editions need a render at the cut points; that is a Milestone 4 item.
 
 4. **Delayed live is a switch log.** The Director's "take" and "queue" actions write timestamped decisions against the event clock. A stitcher running 90 seconds (configurable) behind the venue assembles the outgoing playlist, rechecks availability at each switch, and falls back to the named source, then the holding screen. The browser only shows low-resolution previews, so no real-time video mixing happens in the client. If the Director disconnects, the stitcher keeps executing valid queued decisions.
@@ -114,19 +115,35 @@ Sizes are relative (S, M, L). Each milestone ends with named acceptance tests fr
 
 Exit: written results for the three spikes and a confirmed integration approach.
 
-**Status at 16 December 2026**
+**Status at 17 December 2026**
 
 | Item | State |
 | --- | --- |
 | Repo, CI workflow, workspace | Done. Git initialised, nothing committed. CI runs typecheck and tests |
 | `packages/timeline`, `packages/availability` | Done ahead of M1, with 35 unit and property tests covering the logic behind A05, A10, A12, A15 and A16 |
 | Seeded test event | Data fixture done (`packages/fixtures`). No media yet; needs a recorded multi-angle song |
-| Design tokens | Done (`packages/ui`). Base components not started |
+| Design tokens and base components | Done. Tokens in `packages/ui`; buttons, pills, source labels, clip states, progress, coverage strip and event clocks in `apps/web`, shown on a gallery page driven by the shared packages. Covers what the mobile prototype and two desktop mockups define |
 | Spike B, alignment | Method chosen and working on synthetic audio; results and open questions in `spikes/alignment/README.md`. Needs a real venue recording to close |
-| Spike A, angle switching | Not started. Needs test media with four angles, FFmpeg, DRM details from the platform team, and phones |
-| Spike C, capture and upload | Not started. Needs Xcode, the Android SDK and physical phones |
+| Spike A, angle switching | Desktop Chrome half done; results in `spikes/switching/README.md`. Showing an already-playing preview and upgrading at the next boundary is the only approach that met the target. Still needs phones, Safari and DRM details from the platform team |
+| Spike C, capture and upload | Server half done ahead of M2: resumable, idempotent upload in `services/api` with tests for the logic behind A01, A02 and A03, holding state in memory. The phone half (background transfer when the app is suspended) is not started; it needs Xcode, the Android SDK and physical phones |
 | Platform discovery | Public facts recorded in section 2. The meeting itself is outstanding |
-| Environments | Not started; depends on question 6 |
+| Environments | Local done: `npm run env:up` starts Postgres 18 and S3-compatible storage in Docker. Hosted environments not started; they depend on question 6 |
+
+### Prototype (built December 2026, ahead of M1)
+
+A working end-to-end slice for demonstration: an iPhone app, a web app and one API server. It covers accounts, events, capture, resumable upload, human review, and server settings (general, SMTP, inference providers). See the README for how to run it.
+
+It takes shortcuts that M1 and M2 replace:
+
+| Prototype | Plan |
+| --- | --- |
+| SQLite and footage on local disk | Postgres and object storage (the upload module already takes pluggable stores) |
+| iPhone app runs in Expo Go | A signed build; capture may need native camera control for locked exposure and landscape |
+| No on-device frame check; clips arrive marked "no phone check" unless sent by a Cameraperson | The on-device check (decision P04), then `requireDeviceCheck` turned on |
+| Optional server-side screening by a chosen model, as notes for Reviewers | Unchanged in spirit: it never decides; whether to keep it is a product question |
+| One review step: approve, reject, hold | Second reviewer, audit views, time-coded restrictions |
+| No email verification; no alignment; approved clips are only listed and played under Watch | Verification with the Player+ account; alignment (Spike B); Director queue and replays |
+| Plain HTTP on the local network | TLS everywhere |
 
 ### M1. Walking skeleton (L)
 
@@ -211,7 +228,7 @@ Every acceptance test is automated at the API level; the ones with a visible out
 
 | Risk | Mitigation |
 | --- | --- |
-| Angle switching misses the one-second target on phones | Spike A in M0; fall back to prepared adjacent angles only |
+| Angle switching misses the one-second target on phones | Desktop result is good with previews (about 30 ms worst case). Phones limit simultaneous decoders and DRM is untested; fall back to fewer previews or one composite preview stream |
 | Phone audio in a loud room does not align reliably | Spike B; manual correction tool for staff; uncertain clips held from synchronized playback |
 | Existing platform cannot expose tickets or playback for integration | `AccessProvider` stub lets the pilot run with invited accounts |
 | Restricted footage leaks through a cache or thumbnail | Single resolver, signed short-lived URLs, purge on withdrawal, automated leak test in CI |
