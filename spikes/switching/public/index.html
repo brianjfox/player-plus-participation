@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Spike A: angle switching</title>
+<style>
+  body { margin: 0; background: #131019; color: #fbf9ff; font: 14px Inter, Arial, sans-serif; }
+  #stage { position: relative; width: 960px; height: 540px; background: #000; margin: 16px; }
+  #stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #previews { display: flex; gap: 8px; margin: 0 16px; }
+  #previews video { width: 232px; background: #000; }
+  pre { margin: 16px; color: #c1b9ce; white-space: pre-wrap; }
+</style>
+<div id="stage"></div>
+<div id="previews"></div>
+<pre id="log"></pre>
+<script type="module" src="/player.js"></script>
