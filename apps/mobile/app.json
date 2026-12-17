@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "Player+",
+    "slug": "playerplus-creator",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.playerplus.creator.prototype",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Player+ uses the camera to record clips at events.",
+        "NSMicrophoneUsageDescription": "Player+ records sound with your clips so they can be lined up with the show.",
+        "NSPhotoLibraryUsageDescription": "Player+ lets you choose a video you have already recorded."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-video",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Player+ uses the camera to record clips at events.",
+          "microphonePermission": "Player+ records sound with your clips so they can be lined up with the show.",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Player+ lets you choose a video you have already recorded."
+        }
+      ],
+      "expo-font"
+    ],
+    "backgroundColor": "#100d16"
+  }
+}
