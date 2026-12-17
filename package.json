@@ -24,7 +24,9 @@
     "api": "npm start -w @playerplus/api",
     "api:dev": "npm run dev -w @playerplus/api",
     "mobile": "npm start --prefix apps/mobile",
-    "web:build": "npm run build -w @playerplus/web"
+    "web:build": "npm run build -w @playerplus/web",
+    "tunnel": "cloudflared tunnel --url http://localhost:8787",
+    "phone": "bash scripts/phone.sh"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

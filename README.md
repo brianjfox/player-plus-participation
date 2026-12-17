@@ -2,6 +2,15 @@
 
 Source material is in `docs/`. The plan is in `BUILD-PLAN.md`.
 
+## Run it on a phone, in one command
+
+```
+npm run phone            # works from any network, through tunnels
+npm run phone -- --lan   # phone and computer on the same Wi-Fi, no tunnels
+```
+
+This builds the web app, starts the API, gives it a public address, and starts Expo with a QR code. Scan the code with the iPhone's Camera app (Expo Go must be installed). The app is told the server's address, so there is nothing to type. Ctrl-C stops everything. Needs `cloudflared` for the tunnel (`brew install cloudflared`); the script says so if it is missing.
+
 ## Run the prototype
 
 ```
@@ -30,6 +39,14 @@ npm start             # shows a QR code
 ```
 
 Install **Expo Go** on the iPhone, put the phone on the same Wi-Fi as this computer, and scan the code with the Camera app. In the app, enter the address the API prints at start (for example `192.168.1.20:8787`), then sign in or create an account. Pick an event, film a clip of up to 60 seconds or choose one from the library, and submit. Uploads are sent in 4 MB parts, continue after a dropped connection or a restart, and appear under My clips with their review status. Approved clips from everyone play under Watch.
+
+### Reaching the server from outside the local network
+
+```
+npm run tunnel        # needs cloudflared (brew install cloudflared); the API must already be running
+```
+
+This prints an `https://….trycloudflare.com` address that forwards to the API on this computer. Enter that address in the phone app, or open it in a browser for the web app. A new hostname can take a minute to resolve. The address changes every time the tunnel starts, and anyone who has it can reach the sign-in page, so stop the tunnel (Ctrl-C) when you are done and consider turning off open registration in Settings → General first.
 
 ### API
 

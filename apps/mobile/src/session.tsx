@@ -54,7 +54,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // On launch: restore the server and the session, if they still work.
   useEffect(() => {
     (async () => {
-      const url = (await AsyncStorage.getItem(SERVER_KEY)) ?? '';
+      // `npm run phone` passes the server's address in, because a tunnel's address changes on every run.
+      // The saved sign-in is kept: it is the same server at a new address.
+      const given = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
+      if (given) await AsyncStorage.setItem(SERVER_KEY, given);
+      const url = given || ((await AsyncStorage.getItem(SERVER_KEY)) ?? '');
       const saved = await tokenStore.get().catch(() => null);
       if (url) {
         setServerUrl(url);
