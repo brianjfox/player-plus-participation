@@ -1,0 +1,38 @@
+# Local development services. Ports are offset so they do not collide with
+# a Postgres or S3 service already running on this machine.
+name: playerplus
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: playerplus
+      POSTGRES_PASSWORD: playerplus
+      POSTGRES_DB: playerplus
+    ports: ["127.0.0.1:54329:5432"]
+    volumes: ["pgdata:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U playerplus"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  # S3-compatible object storage (SeaweedFS). MinIO no longer publishes images.
+  storage:
+    image: chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3 -s3.port=8333 -ip.bind=0.0.0.0
+    environment:
+      AWS_ACCESS_KEY_ID: playerplus
+      AWS_SECRET_ACCESS_KEY: playerplus-local
+    ports: ["127.0.0.1:9100:8333"]
+    volumes: ["objects:/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9333/cluster/status"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  # Catches outgoing email for local testing. SMTP on 1025 (no security, no login); inbox at http://localhost:8025.
+  mail:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+volumes:
+  pgdata:
+  objects:
