@@ -88,6 +88,11 @@ test('sign in, sessions and registration', async () => {
   assert.equal((await call('GET', '/auth/me', { headers: { cookie: session } })).status, 200);
   assert.equal((await call('PATCH', '/auth/me', { headers: { cookie: session, origin: 'https://evil.example' }, json: { name: 'X' } })).status, 403);
   assert.equal((await call('PATCH', '/auth/me', { headers: { cookie: session, origin: 'http://localhost' }, json: { name: 'Boss' } })).status, 200);
+  // Behind an HTTPS tunnel the browser's origin is https on the public host, while the server is reached over http.
+  assert.equal((await call('PATCH', '/auth/me', { headers: { cookie: session, origin: 'https://pp.example.net', host: 'pp.example.net' }, json: { name: 'Boss' } })).status, 200);
+  assert.equal((await call('PATCH', '/auth/me', { headers: { cookie: session, origin: 'https://evil.example', host: 'pp.example.net' }, json: { name: 'X' } })).status, 403);
+  const proxied = await call('POST', '/auth/login', { headers: { 'x-forwarded-proto': 'https' }, json: { email: 'boss@example.com', password: 'correct horse battery' } });
+  assert.match(proxied.res.headers.get('set-cookie') ?? '', /Secure/);
 
   assert.equal((await call('POST', '/auth/register', { json: { email: 'fan@example.com', name: 'Fan', password: 'short' } })).status, 400);
   const reg = await call('POST', '/auth/register', { json: { email: 'fan@example.com', name: 'Fan', password: 'a long enough password' } });

@@ -178,9 +178,11 @@ export function createApp(options: AppOptions) {
     const user = token ? users.bySession(token) : undefined;
     if (!user) throw new HttpError(401, 'signed_out', 'Sign in to continue');
     if (!bearer && !['GET', 'HEAD'].includes(c.req.method)) {
+      // Our own pages: the page's host is the host the request was sent to. Compared by host, not scheme,
+      // because behind an HTTPS proxy or tunnel the server itself is reached over plain HTTP.
       const origin = c.req.header('origin');
-      const allowed = [new URL(c.req.url).origin, new URL(settings.general.publicUrl).origin];
-      if (origin && !allowed.includes(origin)) throw new HttpError(403, 'bad_origin', 'Request refused');
+      const sameHost = origin !== undefined && URL.canParse(origin) && new URL(origin).host === (c.req.header('host') ?? new URL(c.req.url).host);
+      if (origin && !sameHost && origin !== new URL(settings.general.publicUrl).origin) throw new HttpError(403, 'bad_origin', 'Request refused');
     }
     c.set('user', user);
     c.set('viaCookie', !bearer);
@@ -193,7 +195,7 @@ export function createApp(options: AppOptions) {
 
   const signIn = (c: Context<Env>, user: User) => {
     const token = users.startSession(user.id, c.req.header('user-agent'));
-    setCookie(c, COOKIE, token, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: SESSION_MS / 1000, secure: new URL(c.req.url).protocol === 'https:' });
+    setCookie(c, COOKIE, token, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: SESSION_MS / 1000, secure: new URL(c.req.url).protocol === 'https:' || c.req.header('x-forwarded-proto') === 'https' });
     return c.json({ token, user: publicUser(user) });
   };
 
