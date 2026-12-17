@@ -159,7 +159,8 @@ test('adding a restriction never makes more footage available', () => {
       const restricted = { ...source, restrictions: [...source.restrictions, { interval: span, uses: 'all' as const, ref: 'new' }] };
       const after = sourceIntervals(restricted, use, iv(0, 5000));
       assert.ok(total(after) <= before);
-      assert.equal(total(after.filter((i) => i.start < span.end && i.end > span.start)), 0);
+      // An empty span restricts nothing, so there is nothing to have removed.
+      if (span.end > span.start) assert.equal(total(after.filter((i) => i.start < span.end && i.end > span.start)), 0);
     }),
   );
 });
