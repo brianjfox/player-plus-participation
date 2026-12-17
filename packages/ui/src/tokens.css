@@ -1,0 +1,32 @@
+/* Design tokens taken from docs/PlayerPlus-Mobile-Prototype.html. Dark theme only. */
+:root {
+  color-scheme: dark;
+  --pp-bg: #131019;
+  --pp-bg-deep: #100d16;
+  --pp-panel: #211c2b;
+  --pp-panel-border: #342c42;
+  --pp-line: #373141;
+  --pp-ink: #fbf9ff;
+  --pp-muted: #c1b9ce;
+  --pp-accent: #c4b5fd;
+  --pp-accent-ink: #1c1030;
+  --pp-good: #85e7ac;
+  --pp-danger: #ff655d;
+  --pp-warn: #ffc387;
+  --pp-info: #7ccdfb;
+  --pp-focus: #6ecbfd;
+
+  --pp-font: Inter, Arial, sans-serif;
+  --pp-text: 15px;
+  --pp-text-small: 13px;
+  --pp-text-micro: 11px;
+  --pp-h1: 32px;
+  --pp-h2: 22px;
+  --pp-h3: 17px;
+
+  --pp-radius-panel: 18px;
+  --pp-radius-control: 30px;
+  --pp-radius-media: 14px;
+  --pp-touch-min: 44px;
+  --pp-button-height: 52px;
+}
