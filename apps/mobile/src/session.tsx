@@ -1,5 +1,6 @@
 /** Who is signed in, to which server. The token lives in the keychain; the server address in ordinary storage. */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -28,6 +29,14 @@ const tokenStore =
     ? { get: () => AsyncStorage.getItem(TOKEN_KEY), set: (v: string) => AsyncStorage.setItem(TOKEN_KEY, v), clear: () => AsyncStorage.removeItem(TOKEN_KEY) }
     : { get: () => SecureStore.getItemAsync(TOKEN_KEY), set: (v: string) => SecureStore.setItemAsync(TOKEN_KEY, v), clear: () => SecureStore.deleteItemAsync(TOKEN_KEY) };
 
+function viaDevServer(): string {
+  if (process.env.EXPO_PUBLIC_API_VIA_DEV_SERVER !== '1') return '';
+  const host = Constants.expoConfig?.hostUri?.split('/')[0];
+  if (!host) return '';
+  // A tunnel's host has no port and is served over HTTPS; a local address has a port and is plain HTTP.
+  return /:\d+$/.test(host) ? `http://${host}` : `https://${host}`;
+}
+
 const Ctx = createContext<Session | null>(null);
 export const useSession = () => useContext(Ctx)!;
 
@@ -54,9 +63,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // On launch: restore the server and the session, if they still work.
   useEffect(() => {
     (async () => {
-      // `npm run phone` passes the server's address in, because a tunnel's address changes on every run.
-      // The saved sign-in is kept: it is the same server at a new address.
-      const given = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
+      // Under `npm run phone` the dev server passes /api on to the API, so the server is wherever this app
+      // was loaded from. That address changes on every run; the saved sign-in is kept, as it is the same server.
+      const given = viaDevServer();
       if (given) await AsyncStorage.setItem(SERVER_KEY, given);
       const url = given || ((await AsyncStorage.getItem(SERVER_KEY)) ?? '');
       const saved = await tokenStore.get().catch(() => null);

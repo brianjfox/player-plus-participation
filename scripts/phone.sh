@@ -1,9 +1,12 @@
 #!/bin/bash
 # Starts everything needed to run the Player+ prototype on a phone:
-# the API (which also serves the web app), a public address for it, and Expo with a QR code.
+# the API (which also serves the web app) and Expo with a QR code.
 #
-#   npm run phone          # through tunnels: works from any network
-#   npm run phone -- --lan # no tunnels: phone and computer on the same Wi-Fi
+#   npm run phone          # through Expo's tunnel: works from any network
+#   npm run phone -- --lan # no tunnel: phone and computer on the same Wi-Fi
+#
+# The phone reaches the API through the Expo dev server (see apps/mobile/metro.config.js),
+# so one tunnel carries both the app and its requests.
 #
 # Press Ctrl-C to stop everything this script started.
 
@@ -20,11 +23,9 @@ bold() { printf '\033[1m%s\033[0m\n' "$*"; }
 say() { printf '\033[35m▸\033[0m %s\n' "$*"; }
 die() { printf '\n\033[31mStopped:\033[0m %s\n' "$1"; shift; for line in "$@"; do printf '  %s\n' "$line"; done; echo; exit 1; }
 
-API_PID=""; CF_PID=""
+API_PID=""
 cleanup() {
-  [ -n "$CF_PID" ] && kill "$CF_PID" 2>/dev/null
-  [ -n "$API_PID" ] && kill "$API_PID" 2>/dev/null
-  [ -n "$API_PID$CF_PID" ] && echo && say "Stopped the API and the tunnel."
+  [ -n "$API_PID" ] && kill "$API_PID" 2>/dev/null && echo && say "Stopped the API."
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
@@ -32,9 +33,6 @@ trap 'exit 130' INT TERM
 # ---- What must be installed -------------------------------------------------
 command -v node >/dev/null || die "Node.js is not installed." "Install it from https://nodejs.org (version 24 or later), then run this again."
 [ "$(node -p 'process.versions.node.split(".")[0] >= 24')" = "true" ] || die "Node.js $(node -v) is too old." "Install version 24 or later from https://nodejs.org, then run this again."
-if [ "$MODE" = tunnel ] && ! command -v cloudflared >/dev/null; then
-  die "cloudflared is not installed. It gives the API a public address." "Run this, then run the script again:" "" "    brew install cloudflared"
-fi
 command -v ffmpeg >/dev/null || say "FFmpeg is not installed: clips will upload but get no preview or length check. To add it: brew install ffmpeg"
 
 cd "$ROOT" || exit 1
@@ -60,33 +58,9 @@ free_port() { # port, what, how we know it is ours
 free_port "$API_PORT" "Player+ API" "curl -s -m 3 http://127.0.0.1:$API_PORT/api/health | grep -q '\"ok\":true'"
 free_port "$EXPO_PORT" "Expo server" "curl -s -m 3 http://127.0.0.1:$EXPO_PORT/status | grep -q packager-status"
 
-# An earlier tunnel to the same port (for example from "npm run tunnel") is ours too, and now useless.
-OLD_TUNNELS="$(pgrep -f "cloudflared tunnel.*localhost:$API_PORT\$" 2>/dev/null)"
-[ -n "$OLD_TUNNELS" ] && { say "Stopping an earlier tunnel…"; kill $OLD_TUNNELS 2>/dev/null; }
-
-# ---- A public address for the API -------------------------------------------
-if [ "$MODE" = tunnel ]; then
-  say "Opening a public address for the API…"
-  : >"$LOGS/tunnel.log"
-  cloudflared tunnel --no-autoupdate --url "http://localhost:$API_PORT" >"$LOGS/tunnel.log" 2>&1 &
-  CF_PID=$!
-  API_URL=""
-  for _ in $(seq 1 45); do
-    API_URL="$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$LOGS/tunnel.log" | head -1)"
-    [ -n "$API_URL" ] && break
-    kill -0 "$CF_PID" 2>/dev/null || break
-    sleep 1
-  done
-  [ -n "$API_URL" ] || die "The tunnel did not start. This usually means no internet connection, or a network that blocks Cloudflare." "See $LOGS/tunnel.log" "If your phone and this computer are on the same Wi-Fi, use:  npm run phone -- --lan"
-else
-  IP="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null)"
-  [ -n "$IP" ] || die "This computer has no Wi-Fi address." "Connect to Wi-Fi, or run without --lan to use tunnels."
-  API_URL="http://$IP:$API_PORT"
-fi
-
 # ---- The API ----------------------------------------------------------------
 say "Starting the API…"
-PORT="$API_PORT" PUBLIC_URL="$API_URL" node --env-file-if-exists="$ROOT/.env" "$ROOT/services/api/src/server.ts" >"$LOGS/api.log" 2>&1 &
+PORT="$API_PORT" node --env-file-if-exists="$ROOT/.env" "$ROOT/services/api/src/server.ts" >"$LOGS/api.log" 2>&1 &
 API_PID=$!
 for _ in $(seq 1 30); do
   curl -s -m 2 "http://127.0.0.1:$API_PORT/api/health" | grep -q '"ok":true' && break
@@ -95,22 +69,10 @@ for _ in $(seq 1 30); do
 done
 curl -s -m 2 "http://127.0.0.1:$API_PORT/api/health" | grep -q '"ok":true' || die "The API did not answer." "See $LOGS/api.log"
 
-if [ "$MODE" = tunnel ]; then
-  say "Waiting for the public address to come alive (up to a minute)…"
-  HOST="${API_URL#https://}"; LIVE=""
-  for _ in $(seq 1 45); do
-    ADDR="$(dig +short @1.1.1.1 "$HOST" 2>/dev/null | grep -E '^[0-9.]+$' | head -1)"
-    if [ -n "$ADDR" ] && curl -s -m 8 --resolve "$HOST:443:$ADDR" "$API_URL/api/health" | grep -q '"ok":true'; then LIVE=yes; break; fi
-    sleep 2
-  done
-  [ -n "$LIVE" ] || die "The public address never answered." "See $LOGS/tunnel.log" "Try again; if it keeps failing, the network here may block tunnels."
-fi
-
 echo
 bold "──────────────────────────────────────────────────────────────"
 bold " Player+ is running"
-echo  "   Web app and API:  $API_URL"
-[ "$MODE" = tunnel ] && echo "   (same thing on this computer: http://localhost:$API_PORT)"
+echo  "   Web app, on this computer:  http://localhost:$API_PORT"
 if grep -q "First run" "$LOGS/api.log"; then
   echo
   bold " An administrator account was just created. Write this down:"
@@ -124,12 +86,13 @@ echo  "      and tap the yellow \"Open in Expo Go\" banner."
 echo  "   3. The app already knows the server address. Create an account or sign in."
 echo
 echo  "   The first load takes a minute or two. Press Ctrl-C here to stop everything."
+[ "$MODE" = tunnel ] && echo  "   If Expo says the tunnel could not start, run it again; the service is sometimes busy."
 bold "──────────────────────────────────────────────────────────────"
 echo
 
 # ---- Expo, in the foreground so its QR code and keys work -------------------
 cd "$ROOT/apps/mobile" || exit 1
-export EXPO_PUBLIC_API_URL="$API_URL"
+export PP_API_PROXY_PORT="$API_PORT" EXPO_PUBLIC_API_VIA_DEV_SERVER=1
 if [ "$MODE" = tunnel ]; then
   npx expo start --tunnel ngrok --port "$EXPO_PORT" --clear
 else

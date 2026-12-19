@@ -5,11 +5,11 @@ Source material is in `docs/`. The plan is in `BUILD-PLAN.md`.
 ## Run it on a phone, in one command
 
 ```
-npm run phone            # works from any network, through tunnels
-npm run phone -- --lan   # phone and computer on the same Wi-Fi, no tunnels
+npm run phone            # works from any network, through Expo's tunnel
+npm run phone -- --lan   # phone and computer on the same Wi-Fi, no tunnel
 ```
 
-This builds the web app, starts the API, gives it a public address, and starts Expo with a QR code. Scan the code with the iPhone's Camera app (Expo Go must be installed). The app is told the server's address, so there is nothing to type. Ctrl-C stops everything. Needs `cloudflared` for the tunnel (`brew install cloudflared`); the script says so if it is missing.
+This builds the web app, starts the API, and starts Expo with a QR code. Scan the code with the iPhone's Camera app (Expo Go must be installed). There is no server address to type: the Expo dev server passes `/api` requests on to the API (`apps/mobile/metro.config.js`), so the app talks to wherever it was loaded from, and one tunnel carries everything. Ctrl-C stops it all. The web app is at `http://localhost:8787` on the computer.
 
 ## Run the prototype
 
@@ -46,7 +46,7 @@ Install **Expo Go** on the iPhone, put the phone on the same Wi-Fi as this compu
 npm run tunnel        # needs cloudflared (brew install cloudflared); the API must already be running
 ```
 
-This prints an `https://….trycloudflare.com` address that forwards to the API on this computer. Enter that address in the phone app, or open it in a browser for the web app. A new hostname can take a minute to resolve. The address changes every time the tunnel starts, and anyone who has it can reach the sign-in page, so stop the tunnel (Ctrl-C) when you are done and consider turning off open registration in Settings → General first.
+This prints an `https://….trycloudflare.com` address that forwards to the API on this computer, for opening the web app from another network. It is not needed for the phone app. Cloudflare's free quick tunnels come with no guarantee: a new hostname can take a minute to resolve, and at times is never published, in which case stop it and try again later. The address changes every time the tunnel starts, and anyone who has it can reach the sign-in page, so stop the tunnel (Ctrl-C) when you are done and consider turning off open registration in Settings → General first.
 
 ### API
 
